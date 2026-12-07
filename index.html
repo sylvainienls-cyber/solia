@@ -54,7 +54,7 @@
 
   /* Bandeau + en-tête */
   .topbar{background:var(--band);border-bottom:1px solid var(--line);text-align:center;padding:.75rem 1.25rem;font-size:1rem;line-height:1.7}
-  .topbar a{font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+  .topbar a{white-space:nowrap;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
   header.site{position:sticky;top:0;z-index:20;background:rgba(253,250,241,.93);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
   header.site .wrap{display:flex;align-items:center;justify-content:space-between;height:84px}
   .brand img{height:64px;width:auto}
@@ -83,7 +83,14 @@
 
   /* Accueil */
   .hero{padding:3.5rem 0 0}
-  .hero-logo{width:min(480px,82%);margin:3.5rem auto 3rem}
+  .hero-places{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem 0;margin:0;color:var(--gold-d);font-weight:600;letter-spacing:.24em;text-transform:uppercase;font-size:.9rem;line-height:1.9;text-align:center}
+  .hero-places span{white-space:nowrap}
+  .hero-places span+span::before{content:"·";margin:0 .7em 0 .45em}
+  @media (max-width:520px){
+    .hero-places{flex-direction:column;align-items:center;gap:0}
+    .hero-places span+span::before{content:none}
+  }
+  .hero-logo{width:min(480px,82%);margin:2.2rem auto 3rem}
   .quote{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:clamp(2rem,5.2vw,2.7rem);line-height:1.35;margin:0 0 1.5rem}
   .lead{color:var(--soft);font-size:1.2rem;line-height:1.85}
   .hero .btn-row{flex-direction:column;align-items:flex-start;gap:1.5rem;margin-top:2.2rem}
@@ -230,7 +237,7 @@
   <section class="hero" id="accueil">
     <div class="wrap hero-grid">
       <div>
-        <p class="eyebrow">Repentigny · L'Assomption · À domicile</p>
+        <p class="hero-places"><span>Repentigny</span><span>L'Assomption</span><span>À domicile</span></p>
         <img class="hero-logo" src="images/logo-solia.png" alt="SOLIA — Clinique massothérapie, par Nadia Potvin">
         <p class="quote">« Votre massage. Votre ambiance.<br>Votre moment. »</p>
         <p class="lead">Tu prends soin de tout le monde. Mais qui prend soin de toi ? Et si tu t'accordais enfin un moment pour toi ? Offrez-vous un moment pour vous — une pause pour relâcher le stress, apaiser les tensions et retrouver votre équilibre.</p>
