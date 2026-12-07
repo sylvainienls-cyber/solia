@@ -536,8 +536,10 @@
   document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
     const id = a.getAttribute('href').slice(1); const t = id ? document.getElementById(id) : null;
     if (!t) return; e.preventDefault();
-    const y = t.getBoundingClientRect().top + window.scrollY - (document.querySelector('header.site').offsetHeight + 8);
-    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    const off = () => t.getBoundingClientRect().top - (document.querySelector('header.site').offsetHeight + 8);
+    window.scrollTo({ top: Math.max(0, window.scrollY + off()), behavior: 'smooth' });
+    // petite correction si la page a bougé pendant le défilement (carrousel)
+    [900, 1500, 2100].forEach(ms => setTimeout(() => { const d = off(); if (Math.abs(d) > 4) window.scrollTo({ top: window.scrollY + d, behavior: 'smooth' }); }, ms));
   }));
 </script>
 </body>
