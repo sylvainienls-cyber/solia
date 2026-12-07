@@ -541,6 +541,16 @@
     // petite correction si la page a bougé pendant le défilement (carrousel)
     [900, 1500, 2100].forEach(ms => setTimeout(() => { const d = off(); if (Math.abs(d) > 4) window.scrollTo({ top: window.scrollY + d, behavior: 'smooth' }); }, ms));
   }));
+  // Boutons de réservation GOrendezvous : s'ouvrent dans un nouvel onglet.
+  // Si l'onglet est bloqué (aperçu de fichier sur cellulaire, bloqueur de fenêtres),
+  // la réservation s'ouvre directement ici à la place, pour que le bouton marche toujours.
+  const RDV_ICI = 'https://www.gorendezvous.com/BookingWidget/fr?companyId=141994&buttons-color=%23ffffff&buttons-backgroundColor=%23a8864a';
+  document.querySelectorAll('a[href*="gorendezvous.com"]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    let w = null; try { w = window.open(a.href, '_blank'); } catch (err) {}
+    if (w) { try { w.opener = null; } catch (err) {} }
+    else { window.location.href = RDV_ICI; }
+  }));
 </script>
 </body>
 </html>
