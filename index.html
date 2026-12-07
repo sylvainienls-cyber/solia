@@ -173,7 +173,8 @@
   .crow .note{color:var(--soft);margin:0}
   .book-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:3.6rem 3.6rem 3rem}
   .book-card .btns{display:grid;gap:1.4rem;margin:2.2rem 0 2rem}
-  .book-card .btn{width:100%}
+  .book-card .btn{width:100%;font-size:1.1rem;padding:1rem 1.2rem;white-space:nowrap}
+  .crow .val[href^="mailto"]{font-size:1.12rem}
   .book-card .small{text-align:center;color:var(--soft);font-size:1.05rem;margin:0}
 
   /* Horaire en ligne — section CTA */
@@ -185,8 +186,7 @@
   .badges li::before{content:"✓ ";color:var(--gold-d);font-weight:600}
 
   footer{border-top:1px solid var(--line);padding:4rem 0 3rem}
-  .wordmark{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:2.6rem;letter-spacing:.32em;line-height:1}
-  .wordsub{color:var(--gold-d);font-weight:600;letter-spacing:.3em;text-transform:uppercase;font-size:.95rem;margin:.6rem 0 1.1rem}
+  .footer-logo img{width:220px;max-width:70%;height:auto;margin:0 0 1.4rem}
   footer .tag{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:1.6rem;color:var(--soft);margin:0}
   footer .soft{margin:0 0 1rem}
   .flinks{display:flex;flex-wrap:wrap;gap:1.2rem 3rem;list-style:none;padding:1.5rem 1.5rem 0;margin:0}
@@ -488,8 +488,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="wordmark">SOLIA</div>
-    <div class="wordsub">Clinique massothérapie</div>
+    <a href="#accueil" class="footer-logo" aria-label="SOLIA — retour en haut"><img src="images/logo-solia.png" alt="SOLIA Clinique Massothérapie par Nadia Potvin"></a>
     <p class="tag">Votre massage. Votre ambiance. Votre moment.</p>
     <p class="soft">Par Nadia Potvin, massothérapeute — Repentigny · L'Assomption · À domicile (de Joliette à Terrebonne)</p>
     <p class="soft">© <span id="y">2026</span> SOLIA Clinique Massothérapie. Tous droits réservés.</p>
@@ -532,6 +531,14 @@
   ['pointerdown','touchstart','mouseenter','focusin'].forEach(ev => track.addEventListener(ev, pause, {passive:true}));
   ['pointerup','touchend','mouseleave','focusout'].forEach(ev => track.addEventListener(ev, resume, {passive:true}));
   document.querySelectorAll('.t-btn, .t-dots').forEach(el => el.addEventListener('click', () => { pause(); resume(); }));
+  // Liens internes (#...) : défilement en JavaScript, pour qu'ils marchent partout,
+  // même dans les aperçus de fichiers sur cellulaire.
+  document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+    const id = a.getAttribute('href').slice(1); const t = id ? document.getElementById(id) : null;
+    if (!t) return; e.preventDefault();
+    const y = t.getBoundingClientRect().top + window.scrollY - (document.querySelector('header.site').offsetHeight + 8);
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  }));
 </script>
 </body>
 </html>
