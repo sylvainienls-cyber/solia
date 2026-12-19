@@ -1,0 +1,183 @@
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0
+// Body-to-Body TP Levels (MTF) — niveaux de prise de profit basés sur les transitions de corps de bougies
+//
+// Logique :
+//  • Transition HAUTE  : bougie haussière suivie d'une bougie baissière -> niveau = max(Close[1], Open)
+//  • Transition BASSE  : bougie baissière suivie d'une bougie haussière -> niveau = min(Close[1], Open)
+//  • Étiquette dynamique : S (prix au-dessus), R (prix en dessous), K (niveau clé après 1re cassure)
+//  • 1re cassure (clôture de l'UT au-delà du niveau) -> le niveau se déplace sur le corps de la bougie
+//    de cassure (base du corps) et devient K
+//  • 2e cassure (clôture de retour au travers du K) -> le niveau est supprimé
+//  • Non-repaint : les UT supérieures n'utilisent que des bougies clôturées
+//@version=6
+indicator("Body-to-Body TP Levels (MTF)", shorttitle = "B2B TP", overlay = true, max_lines_count = 100, max_labels_count = 100)
+
+// ───────────── Inputs ─────────────
+grpTF = "Unités de temps"
+showM   = input.bool(true,  "Mensuel", inline = "M",   group = grpTF)
+colM    = input.color(#E040FB, "",     inline = "M",   group = grpTF)
+showW   = input.bool(true,  "Hebdo",   inline = "W",   group = grpTF)
+colW    = input.color(#2962FF, "",     inline = "W",   group = grpTF)
+showD   = input.bool(true,  "Daily",   inline = "D",   group = grpTF)
+colD    = input.color(#FF9800, "",     inline = "D",   group = grpTF)
+show4H  = input.bool(true,  "4H",      inline = "H4",  group = grpTF)
+col4H   = input.color(#00BCD4, "",     inline = "H4",  group = grpTF)
+show1H  = input.bool(true,  "1H",      inline = "H1",  group = grpTF)
+col1H   = input.color(#4CAF50, "",     inline = "H1",  group = grpTF)
+show15  = input.bool(false, "15m",     inline = "M15", group = grpTF)
+col15   = input.color(#9E9E9E, "",     inline = "M15", group = grpTF)
+hideLower = input.bool(false, "Masquer les UT inférieures à celle du graphique", group = grpTF)
+
+grpS = "Style"
+opac     = input.int(60, "Opacité des lignes (%)", minval = 5, maxval = 100, group = grpS)
+lw       = input.int(1, "Épaisseur", minval = 1, maxval = 4, group = grpS)
+lstyle   = input.string("Pleine", "Style de ligne", options = ["Pleine", "Pointillée", "Tirets"], group = grpS)
+lblOff   = input.int(20, "Décalage des étiquettes à droite (barres)", minval = 0, maxval = 300, group = grpS)
+showPx   = input.bool(true, "Afficher le prix dans l'étiquette", group = grpS)
+lblSize  = input.string("Petite", "Taille étiquette", options = ["Minuscule", "Petite", "Normale"], group = grpS)
+
+grpF = "Filtres / suppression individuelle"
+hideList = input.string("", "Masquer ces niveaux (prix séparés par des virgules)", group = grpF)
+tolTicks = input.int(3, "Tolérance de masquage (ticks)", minval = 0, group = grpF)
+farPct   = input.float(0.0, "Masquer niveaux à plus de X % du prix (0 = off)", minval = 0, step = 0.5, group = grpF)
+
+lineStyle = lstyle == "Pointillée" ? line.style_dotted : lstyle == "Tirets" ? line.style_dashed : line.style_solid
+lblSz     = lblSize == "Minuscule" ? size.tiny : lblSize == "Normale" ? size.normal : size.small
+
+// ───────────── Moteur (exécuté dans le contexte de chaque UT) ─────────────
+f_tp(int off) =>
+    var float tLvl = na
+    var int   tSt  = 0      // 0 = aucun, 1 = actif, 2 = clé (K)
+    var int   tT   = na
+    var float bLvl = na
+    var int   bSt  = 0
+    var int   bT   = na
+
+    // Cassures des niveaux existants
+    if tSt == 1 and close > tLvl
+        tLvl := math.min(open, close)       // se recale sur le corps de la bougie de cassure
+        tSt  := 2
+        tT   := time
+    else if tSt == 2 and close < tLvl
+        tLvl := na
+        tSt  := 0
+        tT   := na
+
+    if bSt == 1 and close < bLvl
+        bLvl := math.max(open, close)
+        bSt  := 2
+        bT   := time
+    else if bSt == 2 and close > bLvl
+        bLvl := na
+        bSt  := 0
+        bT   := na
+
+    // Nouvelles transitions corps-à-corps
+    if close[1] > open[1] and close < open
+        tLvl := math.max(close[1], open)
+        tSt  := 1
+        tT   := time[1]
+    if close[1] < open[1] and close > open
+        bLvl := math.min(close[1], open)
+        bSt  := 1
+        bT   := time[1]
+
+    [tLvl[off], tSt[off], tT[off], bLvl[off], bSt[off], bT[off]]
+
+f_isHTF(simple string tf) => timeframe.in_seconds(tf) >= timeframe.in_seconds()
+f_off(simple string tf) => f_isHTF(tf) ? 1 : 0
+f_la(simple string tf) => f_isHTF(tf) ? barmerge.lookahead_on : barmerge.lookahead_off
+
+[mT, mTs, mTt, mB, mBs, mBt] = request.security(syminfo.tickerid, "1M",  f_tp(f_off("1M")),  lookahead = f_la("1M"))
+[wT, wTs, wTt, wB, wBs, wBt] = request.security(syminfo.tickerid, "1W",  f_tp(f_off("1W")),  lookahead = f_la("1W"))
+[dT, dTs, dTt, dB, dBs, dBt] = request.security(syminfo.tickerid, "1D",  f_tp(f_off("1D")),  lookahead = f_la("1D"))
+[hT, hTs, hTt, hB, hBs, hBt] = request.security(syminfo.tickerid, "240", f_tp(f_off("240")), lookahead = f_la("240"))
+[oT, oTs, oTt, oB, oBs, oBt] = request.security(syminfo.tickerid, "60",  f_tp(f_off("60")),  lookahead = f_la("60"))
+[qT, qTs, qTt, qB, qBs, qBt] = request.security(syminfo.tickerid, "15",  f_tp(f_off("15")),  lookahead = f_la("15"))
+
+f_on(bool show, simple string tf) => show and (not hideLower or f_isHTF(tf))
+onM  = f_on(showM,  "1M")
+onW  = f_on(showW,  "1W")
+onD  = f_on(showD,  "1D")
+on4  = f_on(show4H, "240")
+on1  = f_on(show1H, "60")
+on15 = f_on(show15, "15")
+
+// ───────────── Dessin ─────────────
+var array<line>  gLines  = array.new<line>()
+var array<label> gLabels = array.new<label>()
+
+f_hidden(float lvl) =>
+    bool h = false
+    if str.length(hideList) > 0
+        for s in str.split(hideList, ",")
+            float v = str.tonumber(str.replace_all(s, " ", ""))
+            if not na(v) and math.abs(v - lvl) <= tolTicks * syminfo.mintick
+                h := true
+    h
+
+f_draw(float lvl, int st, int t, string tfName, color col) =>
+    if not na(lvl) and st > 0
+        bool tooFar = farPct > 0 and math.abs(lvl - close) / close * 100 > farPct
+        if not tooFar and not f_hidden(lvl)
+            string role = st == 2 ? "K" : close >= lvl ? "S" : "R"
+            int x1 = na(t) ? time : math.min(t, time)
+            line ln = line.new(x1, lvl, time, lvl, xloc.bar_time, extend.right, color.new(col, 100 - opac), lineStyle, lw)
+            string txt = tfName + " " + role + (showPx ? "  " + str.tostring(lvl, format.mintick) : "")
+            label lb = label.new(bar_index + lblOff, lvl, txt, xloc.bar_index, yloc.price, color(na), label.style_label_left, col, lblSz)
+            gLines.push(ln)
+            gLabels.push(lb)
+
+if barstate.islast
+    for l in gLines
+        l.delete()
+    for b in gLabels
+        b.delete()
+    gLines.clear()
+    gLabels.clear()
+    if onM
+        f_draw(mT, mTs, mTt, "M", colM)
+        f_draw(mB, mBs, mBt, "M", colM)
+    if onW
+        f_draw(wT, wTs, wTt, "W", colW)
+        f_draw(wB, wBs, wBt, "W", colW)
+    if onD
+        f_draw(dT, dTs, dTt, "D", colD)
+        f_draw(dB, dBs, dBt, "D", colD)
+    if on4
+        f_draw(hT, hTs, hTt, "4H", col4H)
+        f_draw(hB, hBs, hBt, "4H", col4H)
+    if on1
+        f_draw(oT, oTs, oTt, "1H", col1H)
+        f_draw(oB, oBs, oBt, "1H", col1H)
+    if on15
+        f_draw(qT, qTs, qTt, "15m", col15)
+        f_draw(qB, qBs, qBt, "15m", col15)
+
+// ───────────── Alertes ─────────────
+f_x(float lvl, int st, bool on) =>
+    bool c = ta.cross(close, lvl)
+    on and st > 0 and not na(lvl) and lvl == lvl[1] and c
+
+xMt = f_x(mT, mTs, onM)
+xMb = f_x(mB, mBs, onM)
+xWt = f_x(wT, wTs, onW)
+xWb = f_x(wB, wBs, onW)
+xDt = f_x(dT, dTs, onD)
+xDb = f_x(dB, dBs, onD)
+x4t = f_x(hT, hTs, on4)
+x4b = f_x(hB, hBs, on4)
+x1t = f_x(oT, oTs, on1)
+x1b = f_x(oB, oBs, on1)
+xqt = f_x(qT, qTs, on15)
+xqb = f_x(qB, qBs, on15)
+xM = xMt or xMb
+xW = xWt or xWb
+xD = xDt or xDb
+x4 = x4t or x4b
+x1 = x1t or x1b
+xq = xqt or xqb
+
+alertcondition(xM or xW or xD, "Niveau TP HTF touché (M/W/D)", "{{ticker}} : niveau TP Mensuel/Hebdo/Daily croisé à {{close}}")
+alertcondition(x4 or x1 or xq, "Niveau TP intraday touché (4H/1H/15m)", "{{ticker}} : niveau TP intraday croisé à {{close}}")
+alertcondition(xM or xW or xD or x4 or x1 or xq, "N'importe quel niveau TP touché", "{{ticker}} : niveau TP croisé à {{close}}")
